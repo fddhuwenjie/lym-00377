@@ -17,6 +17,7 @@ from app.feed_parser import parse_feed
 from app.services import (
     fetch_feed, fetch_all_feeds, get_article_full_content,
     search_articles, get_unread_count, mark_all_read,
+    process_feed_entries,
 )
 from app.opml_handler import import_opml, export_opml
 from app.scheduler import start_scheduler, stop_scheduler, trigger_manual_fetch
@@ -116,7 +117,7 @@ def create_feed(feed_create: schemas.FeedCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(db_feed)
 
-    fetch_feed(db, db_feed.id)
+    process_feed_entries(db, db_feed.id, result["entries"])
 
     feed_dict = schemas.Feed.model_validate(db_feed).model_dump()
     feed_dict["unread_count"] = get_unread_count(db, feed_id=db_feed.id)

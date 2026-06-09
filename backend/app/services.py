@@ -38,6 +38,70 @@ def get_or_create_folder(db: Session, folder_path: List[str], parent_id: Optiona
     return get_or_create_folder(db, folder_path[1:], folder.id)
 
 
+def process_feed_entries(db: Session, feed_id: int, entries: List[Dict[str, Any]]) -> Tuple[int, int]:
+    new_count = 0
+    updated_count = 0
+    existing_hashes = {a.url_hash for a in db.query(Article.url_hash).filter(Article.feed_id == feed_id).all()}
+    existing_guids = {a.guid for a in db.query(Article.guid).filter(Article.feed_id == feed_id, Article.guid.isnot(None)).all()}
+
+    for entry in entries:
+        is_new = False
+        article = None
+
+        if entry["guid"] and entry["guid"] in existing_guids:
+            article = db.query(Article).filter(
+                Article.feed_id == feed_id,
+                Article.guid == entry["guid"]
+            ).first()
+
+        if not article and entry["url_hash"] in existing_hashes:
+            article = db.query(Article).filter(
+                Article.feed_id == feed_id,
+                Article.url_hash == entry["url_hash"]
+            ).first()
+
+        if not article:
+            article = Article(
+                feed_id=feed_id,
+                guid=entry["guid"],
+                url=entry["url"],
+                url_hash=entry["url_hash"],
+                title=entry["title"],
+                summary=entry["summary"],
+                content=entry["content"],
+                author=entry["author"],
+                published_at=entry["published_at"],
+                tags=entry["tags"],
+            )
+            db.add(article)
+            is_new = True
+            new_count += 1
+        else:
+            if article.title != entry["title"] or article.content != entry["content"]:
+                article.title = entry["title"]
+                article.summary = entry["summary"]
+                article.content = entry["content"]
+                article.author = entry["author"]
+                article.published_at = entry["published_at"]
+                article.tags = entry["tags"]
+                updated_count += 1
+
+        if is_new:
+            db.flush()
+            db.execute(
+                text("INSERT INTO article_fts(rowid, title, content, tags) VALUES(:id, :title, :content, :tags)"),
+                {
+                    "id": article.id,
+                    "title": article.title or "",
+                    "content": article.content or "",
+                    "tags": article.tags or "",
+                }
+            )
+
+    db.commit()
+    return new_count, updated_count
+
+
 def fetch_feed(db: Session, feed_id: int) -> Tuple[int, int]:
     feed = db.query(Feed).filter(Feed.id == feed_id).first()
     if not feed:
@@ -63,64 +127,7 @@ def fetch_feed(db: Session, feed_id: int) -> Tuple[int, int]:
         feed.etag = result["etag"]
         feed.last_modified = result["last_modified"]
 
-        new_count = 0
-        updated_count = 0
-        existing_hashes = {a.url_hash for a in db.query(Article.url_hash).filter(Article.feed_id == feed_id).all()}
-        existing_guids = {a.guid for a in db.query(Article.guid).filter(Article.feed_id == feed_id, Article.guid.isnot(None)).all()}
-
-        for entry in result["entries"]:
-            is_new = False
-            article = None
-
-            if entry["guid"] and entry["guid"] in existing_guids:
-                article = db.query(Article).filter(
-                    Article.feed_id == feed_id,
-                    Article.guid == entry["guid"]
-                ).first()
-
-            if not article and entry["url_hash"] in existing_hashes:
-                article = db.query(Article).filter(
-                    Article.feed_id == feed_id,
-                    Article.url_hash == entry["url_hash"]
-                ).first()
-
-            if not article:
-                article = Article(
-                    feed_id=feed_id,
-                    guid=entry["guid"],
-                    url=entry["url"],
-                    url_hash=entry["url_hash"],
-                    title=entry["title"],
-                    summary=entry["summary"],
-                    content=entry["content"],
-                    author=entry["author"],
-                    published_at=entry["published_at"],
-                    tags=entry["tags"],
-                )
-                db.add(article)
-                is_new = True
-                new_count += 1
-            else:
-                if article.title != entry["title"] or article.content != entry["content"]:
-                    article.title = entry["title"]
-                    article.summary = entry["summary"]
-                    article.content = entry["content"]
-                    article.author = entry["author"]
-                    article.published_at = entry["published_at"]
-                    article.tags = entry["tags"]
-                    updated_count += 1
-
-            if is_new:
-                db.flush()
-                db.execute(
-                    text("INSERT INTO article_fts(rowid, title, content, tags) VALUES(:id, :title, :content, :tags)"),
-                    {
-                        "id": article.id,
-                        "title": article.title or "",
-                        "content": article.content or "",
-                        "tags": article.tags or "",
-                    }
-                )
+        new_count, updated_count = process_feed_entries(db, feed_id, result["entries"])
 
         db.commit()
         return new_count, updated_count

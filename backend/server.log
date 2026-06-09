@@ -61,3 +61,16 @@ INFO:apscheduler.executors.default:Running job "scheduled_fetch (trigger: interv
 INFO:app.scheduler:Starting scheduled feed fetch at 2026-06-09 07:51:16.231194+00:00
 INFO:app.scheduler:Scheduled fetch complete: 0 new, 0 updated
 INFO:apscheduler.executors.default:Job "scheduled_fetch (trigger: interval[0:30:00], next run at: 2026-06-09 08:21:16 UTC)" executed successfully
+INFO:apscheduler.executors.default:Running job "scheduled_fetch (trigger: interval[0:30:00], next run at: 2026-06-09 08:51:16 UTC)" (scheduled at 2026-06-09 08:21:16.202569+00:00)
+INFO:app.scheduler:Starting scheduled feed fetch at 2026-06-09 08:21:16.215225+00:00
+INFO:app.scheduler:Scheduled fetch complete: 0 new, 0 updated
+INFO:apscheduler.executors.default:Job "scheduled_fetch (trigger: interval[0:30:00], next run at: 2026-06-09 08:51:16 UTC)" executed successfully
+INFO:apscheduler.executors.default:Running job "scheduled_fetch (trigger: interval[0:30:00], next run at: 2026-06-09 09:21:16 UTC)" (scheduled at 2026-06-09 08:51:16.202569+00:00)
+INFO:app.scheduler:Starting scheduled feed fetch at 2026-06-09 08:51:16.220340+00:00
+ERROR:app.scheduler:Scheduled fetch failed: (sqlite3.OperationalError) disk I/O error
+[SQL: SELECT feed.id AS feed_id, feed.title AS feed_title, feed.url AS feed_url_1, feed.feed_url AS feed_feed_url, feed.description AS feed_description, feed.folder_id AS feed_folder_id, feed.status AS feed_status, feed.error_count AS feed_error_count, feed.last_error AS feed_last_error, feed.last_fetched_at AS feed_last_fetched_at, feed.etag AS feed_etag, feed.last_modified AS feed_last_modified, feed.created_at AS feed_created_at, feed.updated_at AS feed_updated_at 
+FROM feed 
+WHERE feed.status = ?]
+[parameters: ('active',)]
+(Background on this error at: https://sqlalche.me/e/20/e3q8)
+INFO:apscheduler.executors.default:Job "scheduled_fetch (trigger: interval[0:30:00], next run at: 2026-06-09 09:21:16 UTC)" executed successfully
